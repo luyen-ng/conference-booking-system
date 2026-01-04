@@ -1,0 +1,5 @@
+fastapi
+uvicorn
+pymongo
+fastapi-cors
+python-dotenv

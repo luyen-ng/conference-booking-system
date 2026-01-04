@@ -1,0 +1,104 @@
+name: Deploy to AWS ECS
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  AWS_REGION: us-east-1
+  # repo name
+  ECR_REPOSITORY_WEATHER: weather-repo
+  ECR_REPOSITORY_ROOM: room-repo
+  ECR_REPOSITORY_BOOKING: booking-repo
+  ECR_REPOSITORY_USER: user-repo
+  ECR_REPOSITORY_FRONTEND: frontend-repo
+  
+  ECS_CLUSTER: ConferenceCluster
+  # service name
+  ECS_SERVICE_WEATHER: weather-service    
+  ECS_SERVICE_ROOM: room-service
+  ECS_SERVICE_BOOKING: booking-service
+  ECS_SERVICE_USER: user-service
+  ECS_SERVICE_FRONTEND: frontend-service
+
+jobs:
+  deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    # --- Student credentials ---
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v1
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+        aws-region: ${{ env.AWS_REGION }}
+    # ------------------------------
+
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v1
+
+    # Test
+    - name: Test Weather Service
+      run: |
+        cd backend/weather-service
+        pip install -r requirements.txt
+        pytest
+
+    # 1. Weather Service
+    - name: Build & Push Weather
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        cd backend/weather-service
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_WEATHER:latest .
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY_WEATHER:latest
+        aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE_WEATHER --force-new-deployment
+
+    # 2. Room Service
+    - name: Build & Push Room
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+      run: |
+        cd backend/room-service
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_ROOM:latest .
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY_ROOM:latest
+        aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE_ROOM --force-new-deployment
+
+    # 3. Booking Service
+    - name: Build & Push Booking
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+      run: |
+        cd backend/booking-service
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_BOOKING:latest .
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY_BOOKING:latest
+        aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE_BOOKING --force-new-deployment
+
+    # 4. User Service
+    - name: Build & Push User
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+      run: |
+        cd backend/user-service
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_USER:latest .
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY_USER:latest
+        aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE_USER --force-new-deployment
+
+    # 5. Frontend
+    - name: Build & Push Frontend
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+      run: |
+        cd frontend
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest .
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
+        aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE_FRONTEND --force-new-deployment

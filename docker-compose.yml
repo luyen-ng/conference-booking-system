@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # --- 1. Weather Service ---
+  weather_service:
+    build: ./backend/weather-service 
+    container_name: weather_service
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8001:8000"
+
+  # --- 2. Room Service ---
+  room_service:
+    build: ./backend/room-service
+    container_name: room_service
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8002:8000"
+    env_file: 
+      - ./backend/.env
+
+  # --- 3. Booking Service ---
+  booking_service:
+    build: ./backend/booking-service
+    container_name: booking_service
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8003:8000"
+    env_file: 
+      - ./backend/.env
+    environment:
+      - WEATHER_SERVICE_URL=http://weather_service:8000
+      - ROOM_SERVICE_URL=http://room_service:8000
+    depends_on:
+      - weather_service
+      - room_service
+
+  # --- 4. User Service ---
+  user_service:
+    build: ./backend/user-service
+    container_name: user_service
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8004:8000"
+    env_file: 
+      - ./backend/.env
+
+  # --- 5. Database Seeder (run init_db.py) ---
+  db_seeder:
+    build: ./backend/room-service
+    container_name: db_seeder
+    volumes:
+      # map file from backend/init_db.py to container
+      - ./backend/init_db.py:/app/init_db.py 
+    command: python /app/init_db.py
+    env_file: 
+      - ./backend/.env
+    depends_on:
+      - room_service
+
+  # --- 6. Frontend ---
+  frontend:
+    build: ./frontend
+    container_name: conference_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - user_service
+      - booking_service
