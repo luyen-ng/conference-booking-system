@@ -7,7 +7,7 @@ The final booking price is dynamically calculated based on the forecasted weathe
 
 ## System Architecture
 The system follows a microservices-based architecture, where each core business function is implemented as an independent service.
-![System Architecture](image URL)
+![System Architecture](assets/System%20Architecture.png)
 
 **Key Components:**
 - **Frontend:** A React.js Single Page Application (SPA) served via Nginx providing a user-friendly interface.
@@ -35,3 +35,7 @@ To ensure rapid and reliable delivery, the project utilizes a CI/CD pipeline pow
 1. **Continuous Integration (Test):** Triggered by a push to the main branch, the pipeline runs pytest for the Weather Service. If the health check fails, the pipeline stops to prevent faulty code deployment.
 2. **Continuous Delivery (Build & Push):** Upon passing tests, Docker images are built for all five services. Images are tagged with the GitHub Commit SHA and pushed to AWS Elastic Container Registry (ECR).
 3. **Continuous Deployment (Deploy):** The pipeline executes an AWS command to force a new deployment on the ECS cluster, pulling new images and updating containers with zero downtime.
+
+> The GitHub Actions workflow is currently disabled because AWS credentials and secrets
+have been removed for security reasons.
+> The system was previously deployed successfully to AWS via this pipeline.
